@@ -34,9 +34,16 @@ SWIFT_BUILD_SYSTEM ?= swiftbuild
 # iCloud Drive's File Provider attaches to directories it syncs. When the checkout
 # lives in a synced folder such as ~/Documents, set SWIFT_SCRATCH_ROOT to a local
 # directory, for example $HOME/Library/Caches/CLIProxyManager; each checkout
-# then builds in its own subdirectory there instead of .build.
-SWIFT_SCRATCH_ROOT ?=
+# then builds in its own subdirectory there instead of .build. With swiftbuild
+# and SWIFT_SCRATCH_ROOT unset, a synced checkout uses that cache directory
+# automatically; set SWIFT_SCRATCH_ROOT= (empty) to keep .build.
 shell_quote = '$(subst ','\'',$(1))'
+ifeq ($(origin SWIFT_SCRATCH_ROOT),undefined)
+ifeq ($(SWIFT_BUILD_SYSTEM),swiftbuild)
+SWIFT_SCRATCH_ROOT := $(shell bash $(call shell_quote,$(MAKEFILE_DIR)/scripts/default-swift-scratch-root.sh) $(call shell_quote,$(CURDIR)))
+endif
+endif
+SWIFT_SCRATCH_ROOT ?=
 ifneq ($(strip $(SWIFT_SCRATCH_ROOT)),)
 SWIFT_SCRATCH_PATH := $(shell bash $(call shell_quote,$(MAKEFILE_DIR)/scripts/resolve-swift-scratch-path.sh) $(call shell_quote,$(SWIFT_SCRATCH_ROOT)) $(call shell_quote,$(CURDIR)))
 ifeq ($(SWIFT_SCRATCH_PATH),)

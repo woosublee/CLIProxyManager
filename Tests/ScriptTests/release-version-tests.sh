@@ -6,7 +6,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SOURCE_RESOLVER="$REPO_ROOT/scripts/resolve-release-version.sh"
 SOURCE_LIB="$REPO_ROOT/scripts/release-version-lib.sh"
 # Dry-run expectations describe the Makefile defaults, not the caller's overrides.
-unset SWIFT_BUILD_SYSTEM SWIFT_SCRATCH_ROOT SWIFT_SCRATCH_PATH SWIFT_BUILD_FLAGS SWIFT_TEST_FLAGS
+# An explicitly empty SWIFT_SCRATCH_ROOT also turns off the synced-folder
+# detection, so the expectations hold in an iCloud-synced checkout.
+unset SWIFT_BUILD_SYSTEM SWIFT_SCRATCH_PATH SWIFT_BUILD_FLAGS SWIFT_TEST_FLAGS
+export SWIFT_SCRATCH_ROOT=
 unset MAKEFLAGS MFLAGS MAKEOVERRIDES
 
 fail() {
@@ -363,6 +366,32 @@ rm -rf "$other_checkout"
 other_scratch_path="$(printf '%s\n' "$other_scratch_dry_run" | grep -oE -- '--scratch-path "[^"]+"' | head -1 || true)"
 [[ -n "$other_scratch_path" && "$other_scratch_path" != "--scratch-path \"$scratch_path\"" ]] ||
   fail "different checkouts must get different scratch paths"
+# With swiftbuild and SWIFT_SCRATCH_ROOT unset, a checkout inside a File
+# Provider synced folder builds under $HOME/Library/Caches/CLIProxyManager.
+synced_parent="$(cd -P "$(mktemp -d /tmp/cliproxymanager-synced.XXXXXX)" && pwd)"
+synced_home="$(cd -P "$(mktemp -d /tmp/cliproxymanager-home.XXXXXX)" && pwd)"
+mkdir "$synced_parent/checkout"
+xattr -w com.apple.file-provider-domain-id test "$synced_parent" ||
+  { rm -rf "$synced_parent" "$synced_home"; fail "unable to mark a test folder as synced"; }
+synced_make() {
+  env -u SWIFT_SCRATCH_ROOT HOME="$synced_home" make -n -C "$synced_parent/checkout" -f "$REPO_ROOT/Makefile" test "$@" 2>&1
+}
+synced_auto="$(synced_make)" || { rm -rf "$synced_parent" "$synced_home"; fail "synced checkout should dry-run: $synced_auto"; }
+synced_empty="$(env HOME="$synced_home" SWIFT_SCRATCH_ROOT= make -n -C "$synced_parent/checkout" -f "$REPO_ROOT/Makefile" test 2>&1)" ||
+  { rm -rf "$synced_parent" "$synced_home"; fail "synced checkout with an empty root should dry-run: $synced_empty"; }
+synced_native="$(synced_make SWIFT_BUILD_SYSTEM=native)" ||
+  { rm -rf "$synced_parent" "$synced_home"; fail "synced native checkout should dry-run: $synced_native"; }
+xattr -d com.apple.file-provider-domain-id "$synced_parent"
+unsynced_auto="$(synced_make)" || { rm -rf "$synced_parent" "$synced_home"; fail "unsynced checkout should dry-run: $unsynced_auto"; }
+rm -rf "$synced_parent" "$synced_home"
+[[ "$synced_auto" == *"--scratch-path \"$synced_home/Library/Caches/CLIProxyManager/checkout-"* ]] ||
+  fail "a synced checkout must build under the local cache by default: $synced_auto"
+[[ "$synced_empty" != *--scratch-path* ]] ||
+  fail "an explicitly empty SWIFT_SCRATCH_ROOT must keep .build in a synced checkout"
+[[ "$synced_native" != *--scratch-path* ]] ||
+  fail "the native engine must keep .build in a synced checkout"
+[[ "$unsynced_auto" != *--scratch-path* ]] ||
+  fail "an unsynced checkout must keep .build by default"
 if invalid_output="$(make -n -C "$REPO_ROOT" test SWIFT_SCRATCH_ROOT='relative-cache' 2>&1)"; then
   fail "a relative SWIFT_SCRATCH_ROOT must be rejected"
 fi
