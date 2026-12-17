@@ -144,15 +144,15 @@ cpm update apply all --yes
 
 ### Swift 빌드 엔진과 산출물 위치
 
-Makefile은 기본으로 `native` 엔진을 사용합니다. Swift 6.4부터 SwiftPM 기본 엔진은 `swiftbuild`지만, macos-26 CI·release runner의 Xcode 26.6 toolchain에서는 swiftbuild test bundle이 Sparkle.framework를 불러오지 못해 runner가 Swift 6.4 toolchain으로 올라갈 때까지 전환을 보류합니다. `SWIFT_BUILD_SYSTEM=swiftbuild`로 직접 쓸 수 있습니다.
+Makefile은 SwiftPM 기본값과 같은 `swiftbuild` 엔진을 사용합니다. deprecated된 이전 엔진이 필요하면 `SWIFT_BUILD_SYSTEM=native`로 지정합니다.
 
-swiftbuild는 산출물 bundle에 서명하는데, iCloud Drive가 동기화 폴더의 디렉터리에 붙이는 Finder 정보 때문에 `~/Documents` 같은 동기화 폴더 안의 checkout에서는 서명이 실패합니다. 저장소를 옮기지 않고 SwiftPM 산출물만 로컬 폴더에 두려면 셸 설정에 다음을 추가합니다.
+swiftbuild는 산출물 bundle에 서명하는데, iCloud Drive가 동기화 폴더의 디렉터리에 붙이는 Finder 정보 때문에 `~/Documents` 같은 동기화 폴더 안의 `.build`에서는 서명이 실패합니다. 그래서 checkout이 동기화 폴더 안에 있고 `SWIFT_SCRATCH_ROOT`를 지정하지 않았다면, Makefile이 SwiftPM 산출물을 자동으로 `~/Library/Caches/CLIProxyManager` 아래에 둡니다. 다른 위치를 쓰려면 셸 설정에 지정합니다.
 
 ```sh
 export SWIFT_SCRATCH_ROOT="$HOME/Library/Caches/CLIProxyManager"
 ```
 
-checkout마다 그 아래 별도 하위 폴더를 사용하므로 여러 worktree가 충돌하지 않습니다. `make distclean`은 해당 폴더도 지웁니다.
+checkout마다 그 아래 별도 하위 폴더를 사용하므로 여러 worktree가 충돌하지 않습니다. `make distclean`은 해당 폴더도 지웁니다. 동기화 폴더에서도 `.build`를 그대로 쓰려면 `SWIFT_SCRATCH_ROOT=`처럼 빈 값을 지정합니다.
 
 ### CLIProxyAPI artifact 관리
 

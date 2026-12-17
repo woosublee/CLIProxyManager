@@ -26,19 +26,24 @@ BUILD_NUMBER := $(shell $(RELEASE_RESOLVE) build 2>/dev/null)
 RELEASE_CHANNEL := $(shell $(RELEASE_RESOLVE) channel 2>/dev/null)
 BUILD_DIR ?= build
 CONFIGURATION ?= release
-# Swift 6.4 defaults to the swiftbuild engine and deprecates native, and the
-# bundle step accepts either engine's resource bundle layout. On the Xcode 26.6
-# toolchain of the macos-26 CI and release runners, swiftbuild test bundles fail
-# to load Sparkle.framework, so native stays the default until the runners move
-# to a Swift 6.4 toolchain.
-SWIFT_BUILD_SYSTEM ?= native
+# Swift 6.4 defaults to the swiftbuild engine and deprecates native; the bundle
+# step accepts either engine's resource bundle layout. Set
+# SWIFT_BUILD_SYSTEM=native to fall back to the legacy engine.
+SWIFT_BUILD_SYSTEM ?= swiftbuild
 # swiftbuild signs bundles it produces, and codesign rejects the Finder info that
 # iCloud Drive's File Provider attaches to directories it syncs. When the checkout
 # lives in a synced folder such as ~/Documents, set SWIFT_SCRATCH_ROOT to a local
 # directory, for example $HOME/Library/Caches/CLIProxyManager; each checkout
-# then builds in its own subdirectory there instead of .build.
-SWIFT_SCRATCH_ROOT ?=
+# then builds in its own subdirectory there instead of .build. With swiftbuild
+# and SWIFT_SCRATCH_ROOT unset, a synced checkout uses that cache directory
+# automatically; set SWIFT_SCRATCH_ROOT= (empty) to keep .build.
 shell_quote = '$(subst ','\'',$(1))'
+ifeq ($(origin SWIFT_SCRATCH_ROOT),undefined)
+ifeq ($(SWIFT_BUILD_SYSTEM),swiftbuild)
+SWIFT_SCRATCH_ROOT := $(shell bash $(call shell_quote,$(MAKEFILE_DIR)/scripts/default-swift-scratch-root.sh) $(call shell_quote,$(CURDIR)))
+endif
+endif
+SWIFT_SCRATCH_ROOT ?=
 ifneq ($(strip $(SWIFT_SCRATCH_ROOT)),)
 SWIFT_SCRATCH_PATH := $(shell bash $(call shell_quote,$(MAKEFILE_DIR)/scripts/resolve-swift-scratch-path.sh) $(call shell_quote,$(SWIFT_SCRATCH_ROOT)) $(call shell_quote,$(CURDIR)))
 ifeq ($(SWIFT_SCRATCH_PATH),)
