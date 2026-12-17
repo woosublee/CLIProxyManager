@@ -23,8 +23,8 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
         XCTAssertEqual(snapshot.windows.map(\.usedPercent), [52.5, 31])
         XCTAssertEqual(snapshot.windows.first?.resetAt, Date(timeIntervalSince1970: 1_783_693_800.123))
         XCTAssertEqual(transport.requests.map { $0.url?.absoluteString }, [
-            "http://127.0.0.1:28317/v0/management/auth-files",
-            "http://127.0.0.1:28317/v0/management/api-call"
+            "http://127.0.0.1:28317/v8/management/credentials",
+            "http://127.0.0.1:28317/v8/management/requests/api-call"
         ])
         XCTAssertEqual(transport.requests.first?.value(forHTTPHeaderField: "Authorization"), "Bearer management-secret")
         let apiCall = try XCTUnwrap(transport.requests.last?.httpBody)
@@ -694,8 +694,8 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
         let result = try await quotaClient(transport).resetQuota(port: 28_317, profile: cooldownProfile, authorize: { true })
         XCTAssertEqual(result, .reset)
         XCTAssertEqual(transport.requests.map { $0.url?.absoluteString }, [
-            "http://127.0.0.1:28317/v0/management/auth-files",
-            "http://127.0.0.1:28317/v0/management/reset-quota"
+            "http://127.0.0.1:28317/v8/management/credentials",
+            "http://127.0.0.1:28317/v8/management/routing/cooldown/reset"
         ])
         let post = try XCTUnwrap(transport.requests.last)
         XCTAssertEqual(post.httpMethod, "POST")
@@ -750,26 +750,29 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
             (200, "{}", false), (401, "{}", false), (404, "{}", false),
             (429, "{}", false), (503, "{}", false)
         ] {
+            // A 404 without a handler error is an unknown v8 route: retried once on v0.
+            let retriesLegacyRoute = status == 404
             let transport = StubSubscriptionUsageTransport(responses: [
                 .success(.init(data: legacy, statusCode: 200)),
                 .success(.init(data: Data(body.utf8), statusCode: status))
-            ])
+            ] + (retriesLegacyRoute ? [.success(.init(data: Data(body.utf8), statusCode: status))] : []))
             do {
                 let result = try await quotaClient(transport).resetQuota(port: 28_317, profile: cooldownProfile, authorize: { true })
                 XCTAssertTrue(succeeds)
                 XCTAssertEqual(result, .reset)
             } catch { XCTAssertFalse(succeeds) }
-            XCTAssertEqual(transport.requests.count, 2)
+            XCTAssertEqual(transport.requests.count, retriesLegacyRoute ? 3 : 2)
         }
     }
 
     func testResetQuotaDistinguishesRemovedCredentialFromUnsupportedEndpoint() async {
-        for (body, expected) in [
-            (#"{"error":"auth not found"}"#, SubscriptionUsageIssue.authFileNotMatched),
-            ("404 page not found", .managementAPINotSupported)
+        for (body, expected, requestCount) in [
+            (#"{"error":"auth not found"}"#, SubscriptionUsageIssue.authFileNotMatched, 2),
+            ("404 page not found", .managementAPINotSupported, 3)
         ] {
             let transport = StubSubscriptionUsageTransport(responses: [
                 .success(.init(data: cooldownAuthFiles(), statusCode: 200)),
+                .success(.init(data: Data(body.utf8), statusCode: 404)),
                 .success(.init(data: Data(body.utf8), statusCode: 404))
             ])
             do {
@@ -778,7 +781,7 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
             } catch {
                 XCTAssertEqual(error as? AccountQuotaResetError, .management(expected))
             }
-            XCTAssertEqual(transport.requests.count, 2)
+            XCTAssertEqual(transport.requests.count, requestCount)
         }
     }
 

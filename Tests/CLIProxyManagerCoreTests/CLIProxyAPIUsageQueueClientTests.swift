@@ -44,7 +44,7 @@ final class CLIProxyAPIUsageQueueClientTests: XCTestCase {
         XCTAssertTrue(batch.records[0].hasAuthIndex)
         XCTAssertEqual(batch.records[0].tokenBreakdown.input.cacheWriteTokens, 1)
         let request = try XCTUnwrap(transport.requests.first)
-        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:28317/v0/management/usage-queue?count=200")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:28317/v8/management/observability/usage/queue?count=200")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer management-key")
         let decodedLabels = Set(Mirror(reflecting: batch.records[0]).children.compactMap(\.label))
         XCTAssertTrue(decodedLabels.isDisjoint(with: ["apiKey", "requestID", "authIndex", "fail", "responseHeaders"]))
