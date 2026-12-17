@@ -19,7 +19,7 @@ public struct CLIProxyAPIUsageQueueClient: APIUsageQueueFetching {
         transport: any ManagementAPIHTTPTransport
     ) {
         self.keyStore = keyStore
-        self.transport = transport
+        self.transport = LegacyManagementRouteFallbackTransport(base: transport)
     }
 
     public func popUsage(port: Int, count: Int) async throws -> APIUsageQueueBatch {

@@ -22,7 +22,7 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.keyStore = keyStore
-        self.transport = transport
+        self.transport = LegacyManagementRouteFallbackTransport(base: transport)
         self.now = now
     }
 
