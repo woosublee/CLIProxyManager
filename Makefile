@@ -26,12 +26,10 @@ BUILD_NUMBER := $(shell $(RELEASE_RESOLVE) build 2>/dev/null)
 RELEASE_CHANNEL := $(shell $(RELEASE_RESOLVE) channel 2>/dev/null)
 BUILD_DIR ?= build
 CONFIGURATION ?= release
-# Swift 6.4 defaults to the swiftbuild engine and deprecates native, and the
-# bundle step accepts either engine's resource bundle layout. On the Xcode 26.6
-# toolchain of the macos-26 CI and release runners, swiftbuild test bundles fail
-# to load Sparkle.framework, so native stays the default until the runners move
-# to a Swift 6.4 toolchain.
-SWIFT_BUILD_SYSTEM ?= native
+# Swift 6.4 defaults to the swiftbuild engine and deprecates native; the bundle
+# step accepts either engine's resource bundle layout. Set
+# SWIFT_BUILD_SYSTEM=native to fall back to the legacy engine.
+SWIFT_BUILD_SYSTEM ?= swiftbuild
 # swiftbuild signs bundles it produces, and codesign rejects the Finder info that
 # iCloud Drive's File Provider attaches to directories it syncs. When the checkout
 # lives in a synced folder such as ~/Documents, set SWIFT_SCRATCH_ROOT to a local

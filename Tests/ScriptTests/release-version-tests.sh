@@ -280,7 +280,7 @@ printf '%s\n' "$development_override_dry_run" | grep -F \
   "make verify-app-structure ARTIFACT_CHANNEL=development CONFIGURATION=debug DEVELOPMENT_VERSION=\"$canonical_version\" DEVELOPMENT_BUILD_NUMBER=\"$canonical_build\"" \
   >/dev/null || fail "development bundle must not accept caller metadata overrides"
 development_metadata_line="$(grep -n -m 1 -F 'scripts/resolve-release-version.sh validate' <<<"$development_bundle_dry_run" | cut -d: -f1)"
-development_compile_line="$(grep -n -m 1 -E 'swift build -c debug --build-system native[[:space:]]+--product CLIProxyManager' <<<"$development_bundle_dry_run" | cut -d: -f1)"
+development_compile_line="$(grep -n -m 1 -E 'swift build -c debug --build-system swiftbuild[[:space:]]+--product CLIProxyManager' <<<"$development_bundle_dry_run" | cut -d: -f1)"
 [[ -n "$development_metadata_line" && -n "$development_compile_line" && "$development_metadata_line" -lt "$development_compile_line" ]] ||
   fail "development bundle must validate metadata before compilation"
 ! printf '%s\n' "$development_bundle_dry_run" | grep -E '(^|[[:space:]])(sign|release-sign|dmg|verify-dmg|sign-dmg|codesign|hdiutil)([[:space:]]|$)' >/dev/null ||
@@ -320,22 +320,22 @@ printf '%s\n' "$ci_build_dry_run" | grep -F \
   >/dev/null || fail "ci-build must reuse swift-build with strict debug settings"
 for product in CLIProxyManager cpm cliproxy-manager; do
   printf '%s\n' "$ci_build_dry_run" | grep -F \
-    "swift build -c debug --build-system native -Xswiftc -warnings-as-errors --product $product" \
+    "swift build -c debug --build-system swiftbuild -Xswiftc -warnings-as-errors --product $product" \
     >/dev/null || fail "ci-build must compile $product with warnings as errors"
 done
 ci_metadata_line="$(grep -n -m 1 -F 'scripts/resolve-release-version.sh validate' <<<"$ci_build_dry_run" | cut -d: -f1)"
-ci_compile_line="$(grep -n -m 1 -F 'swift build -c debug --build-system native -Xswiftc -warnings-as-errors --product CLIProxyManager' <<<"$ci_build_dry_run" | cut -d: -f1)"
+ci_compile_line="$(grep -n -m 1 -F 'swift build -c debug --build-system swiftbuild -Xswiftc -warnings-as-errors --product CLIProxyManager' <<<"$ci_build_dry_run" | cut -d: -f1)"
 [[ -n "$ci_metadata_line" && -n "$ci_compile_line" && "$ci_metadata_line" -lt "$ci_compile_line" ]] ||
   fail "ci-build must validate metadata before compilation"
 ! printf '%s\n' "$ci_build_dry_run" | grep -E '[[:space:]](codesign|hdiutil)[[:space:]]' >/dev/null ||
   fail "ci-build must not sign or create a DMG"
 
 test_dry_run="$(make -n -C "$REPO_ROOT" test)" || fail "test target should support a dry run"
-printf '%s\n' "$test_dry_run" | grep -Ex 'swift test --build-system native[[:space:]]*' >/dev/null ||
-  fail "test must run Swift tests with the default native build system"
-test_override_dry_run="$(make -n -C "$REPO_ROOT" test SWIFT_BUILD_SYSTEM=swiftbuild)" ||
+printf '%s\n' "$test_dry_run" | grep -Ex 'swift test --build-system swiftbuild[[:space:]]*' >/dev/null ||
+  fail "test must run Swift tests with the default swiftbuild build system"
+test_override_dry_run="$(make -n -C "$REPO_ROOT" test SWIFT_BUILD_SYSTEM=native)" ||
   fail "test target should accept a build system override"
-printf '%s\n' "$test_override_dry_run" | grep -Ex 'swift test --build-system swiftbuild[[:space:]]*' >/dev/null ||
+printf '%s\n' "$test_override_dry_run" | grep -Ex 'swift test --build-system native[[:space:]]*' >/dev/null ||
   fail "test must use the same SWIFT_BUILD_SYSTEM as the bundle build"
 
 # SWIFT_SCRATCH_ROOT keeps SwiftPM output out of iCloud-synced checkouts, one
@@ -349,7 +349,7 @@ scratch_key="$(printf '%s' "$(stat -f '%d:%i' "$physical_root")" | shasum -a 256
 scratch_path="$scratch_root/$(basename "$physical_root")-$scratch_key"
 scratch_test_dry_run="$(make -n -C "$REPO_ROOT" test SWIFT_SCRATCH_ROOT="$scratch_root")" ||
   fail "test target should accept a scratch root"
-printf '%s\n' "$scratch_test_dry_run" | grep -F "swift test --build-system native --scratch-path \"$scratch_path\"" >/dev/null ||
+printf '%s\n' "$scratch_test_dry_run" | grep -F "swift test --build-system swiftbuild --scratch-path \"$scratch_path\"" >/dev/null ||
   fail "test must build in the per-checkout scratch path"
 home_scratch_dry_run="$(make -n -C "$REPO_ROOT" test SWIFT_SCRATCH_ROOT='~/cliproxymanager-scratch')" ||
   fail "test target should accept a home-relative scratch root"
@@ -428,7 +428,7 @@ scratch_bundle_dry_run="$(make -n -C "$REPO_ROOT" swift-build CONFIGURATION=debu
   fail "swift-build should accept a scratch root"
 for product in CLIProxyManager cpm cliproxy-manager; do
   printf '%s\n' "$scratch_bundle_dry_run" | grep -F \
-    "swift build -c debug --build-system native --scratch-path \"$scratch_path\"" \
+    "swift build -c debug --build-system swiftbuild --scratch-path \"$scratch_path\"" \
     | grep -E -- "--product $product\$" >/dev/null || fail "swift-build must compile $product in the scratch path"
 done
 scratch_distclean_dry_run="$(make -n -C "$REPO_ROOT" distclean SWIFT_SCRATCH_ROOT="$scratch_root")" ||
