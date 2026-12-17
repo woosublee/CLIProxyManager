@@ -54,7 +54,12 @@ let package = Package(
         .testTarget(
             name: "CLIProxyManagerAppTests",
             dependencies: ["CLIProxyManagerApp"],
-            path: "Tests/CLIProxyManagerAppTests"
+            path: "Tests/CLIProxyManagerAppTests",
+            linkerSettings: [
+                // swiftbuild before Swift 6.4 omits this rpath, so the test bundle
+                // cannot load Sparkle.framework from the products directory (#185).
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path/../../.."])
+            ]
         )
     ]
 )
