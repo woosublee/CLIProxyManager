@@ -1,0 +1,70 @@
+name: swiftbuild readiness
+
+# Non-required tracking for switching the default Swift build engine to
+# swiftbuild (#185). Kept out of ci.yml, whose required checks are pinned by
+# CIWorkflowTests.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('swiftbuild-pr-{0}', github.event.pull_request.number) || format('swiftbuild-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-swiftbuild:
+    name: Test (swiftbuild, Xcode ${{ matrix.xcode }})
+    runs-on: macos-26
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        xcode: [default, "27"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        id: xcode
+        env:
+          XCODE_MAJOR: ${{ matrix.xcode }}
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          if [ "$XCODE_MAJOR" != "default" ]; then
+            app="$(ls -d /Applications/Xcode_"$XCODE_MAJOR"*.app 2>/dev/null | sort -V | tail -n 1)"
+            if [ -z "$app" ]; then
+              echo "::notice::Xcode $XCODE_MAJOR is not installed on this runner; skipping."
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sudo xcode-select -s "$app/Contents/Developer"
+          fi
+          xcodebuild -version
+          swift --version
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: make test (swiftbuild)
+        if: steps.xcode.outputs.available == 'true'
+        run: make test SWIFT_BUILD_SYSTEM=swiftbuild
+      - name: Diagnose Sparkle rpath
+        if: always() && steps.xcode.outputs.available == 'true'
+        run: |
+          echo "== Sparkle.framework locations =="
+          find .build -name Sparkle.framework -not -path '*/checkouts/*' -prune -print
+          find .build -name 'CLIProxyManagerAppTests.xctest' -prune -print | while read -r bundle; do
+            bin="$bundle/Contents/MacOS/CLIProxyManagerAppTests"
+            [ -f "$bin" ] || continue
+            echo "== $bin =="
+            echo "-- LC_RPATH --"
+            otool -l "$bin" | grep -A2 LC_RPATH | grep ' path ' || echo "(none)"
+            echo "-- Sparkle load commands --"
+            otool -L "$bin" | grep -i sparkle || echo "(no Sparkle dependency)"
+            echo "-- bundle Frameworks --"
+            ls "$bundle/Contents/Frameworks" 2>/dev/null || echo "(no Contents/Frameworks)"
+          done
