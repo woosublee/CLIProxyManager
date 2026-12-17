@@ -23,8 +23,8 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
         XCTAssertEqual(snapshot.windows.map(\.usedPercent), [52.5, 31])
         XCTAssertEqual(snapshot.windows.first?.resetAt, Date(timeIntervalSince1970: 1_783_693_800.123))
         XCTAssertEqual(transport.requests.map { $0.url?.absoluteString }, [
-            "http://127.0.0.1:28317/v0/management/auth-files",
-            "http://127.0.0.1:28317/v0/management/api-call"
+            "http://127.0.0.1:28317/v8/management/credentials",
+            "http://127.0.0.1:28317/v8/management/requests/api-call"
         ])
         XCTAssertEqual(transport.requests.first?.value(forHTTPHeaderField: "Authorization"), "Bearer management-secret")
         let apiCall = try XCTUnwrap(transport.requests.last?.httpBody)
@@ -694,8 +694,8 @@ final class CLIProxyAPISubscriptionQuotaClientTests: XCTestCase {
         let result = try await quotaClient(transport).resetQuota(port: 28_317, profile: cooldownProfile, authorize: { true })
         XCTAssertEqual(result, .reset)
         XCTAssertEqual(transport.requests.map { $0.url?.absoluteString }, [
-            "http://127.0.0.1:28317/v0/management/auth-files",
-            "http://127.0.0.1:28317/v0/management/reset-quota"
+            "http://127.0.0.1:28317/v8/management/credentials",
+            "http://127.0.0.1:28317/v8/management/routing/cooldown/reset"
         ])
         let post = try XCTUnwrap(transport.requests.last)
         XCTAssertEqual(post.httpMethod, "POST")

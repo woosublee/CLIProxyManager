@@ -39,7 +39,7 @@ public struct CLIProxyAPIUsageQueueClient: APIUsageQueueFetching {
         components.scheme = "http"
         components.host = "127.0.0.1"
         components.port = port
-        components.path = "/v0/management/usage-queue"
+        components.path = "/v8/management/observability/usage/queue"
         components.queryItems = [URLQueryItem(name: "count", value: String(count))]
         guard let url = components.url else {
             throw APIUsageQueueClientError.proxyUnavailable

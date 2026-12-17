@@ -73,11 +73,11 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
             )
         }
 
-        let baseURL = URL(string: "http://127.0.0.1:\(port)/v0/management")!
+        let baseURL = URL(string: "http://127.0.0.1:\(port)/v8/management")!
         let authFilesResponse: (data: Data, statusCode: Int)
         do {
             authFilesResponse = try await sendManagementRequest(
-                url: baseURL.appendingPathComponent("auth-files"),
+                url: baseURL.appendingPathComponent("credentials"),
                 method: "GET",
                 managementKey: managementKey,
                 body: nil
@@ -228,10 +228,10 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
         }
         try Task.checkCancellation()
         guard await authorize() else { throw CancellationError() }
-        let baseURL = URL(string: "http://127.0.0.1:\(port)/v0/management")!
+        let baseURL = URL(string: "http://127.0.0.1:\(port)/v8/management")!
         do {
             let response = try await sendManagementRequest(
-                url: baseURL.appendingPathComponent("auth-files"), method: "GET", managementKey: key, body: nil
+                url: baseURL.appendingPathComponent("credentials"), method: "GET", managementKey: key, body: nil
             )
             guard (200..<300).contains(response.statusCode) else {
                 throw AccountQuotaResetError.management(issue(forManagementStatus: response.statusCode))
@@ -258,7 +258,7 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
             guard await authorize() else { throw CancellationError() }
             try Task.checkCancellation()
             let result = try await sendManagementRequest(
-                url: baseURL.appendingPathComponent("reset-quota"), method: "POST", managementKey: key,
+                url: baseURL.appendingPathComponent("routing/cooldown/reset"), method: "POST", managementKey: key,
                 body: JSONSerialization.data(withJSONObject: ["auth_index": credential.authIndex])
             )
             guard (200..<300).contains(result.statusCode) else {
@@ -344,7 +344,7 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
 
         do {
             let response = try await sendManagementRequest(
-                url: managementBaseURL.appendingPathComponent("api-call"),
+                url: managementBaseURL.appendingPathComponent("requests/api-call"),
                 method: "POST",
                 managementKey: managementKey,
                 body: requestBody
@@ -435,7 +435,7 @@ public struct CLIProxyAPISubscriptionQuotaClient: ConcurrentSubscriptionQuotaFet
         let outcome: CodexResetCreditsRefreshOutcome
         do {
             let response = try await sendManagementRequest(
-                url: managementBaseURL.appendingPathComponent("api-call"),
+                url: managementBaseURL.appendingPathComponent("requests/api-call"),
                 method: "POST",
                 managementKey: managementKey,
                 body: requestBody
