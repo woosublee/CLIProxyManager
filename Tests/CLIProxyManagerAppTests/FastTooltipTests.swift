@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 @testable import CLIProxyManagerApp
 
@@ -8,6 +9,35 @@ final class FastTooltipTests: XCTestCase {
         XCTAssertNil(normalizedFastTooltipText(nil))
         XCTAssertNil(normalizedFastTooltipText("   \n"))
         XCTAssertEqual(normalizedFastTooltipText("  Reset available  "), "Reset available")
+    }
+
+    @MainActor
+    func testBubbleSizeDoesNotDependOnProposedSize() {
+        let texts = [
+            "7d  2026년 12월 19일 오후 8:00",
+            "5h  2026년 12월 18일 오후 8:00\n7d  2026년 12월 19일 오후 8:00",
+            String(repeating: "Usage could not be loaded. ", count: 8)
+        ]
+        let proposals = [
+            CGSize.zero,
+            CGSize(width: 88, height: 45),
+            CGSize(width: 10_000, height: 10_000)
+        ]
+
+        for text in texts {
+            let controller = NSHostingController(rootView: FastTooltipBubble(text: text))
+            let idealSize = controller.view.fittingSize
+            XCTAssertLessThanOrEqual(idealSize.width, FastTooltipConfiguration.maximumWidth + 20)
+
+            for proposal in proposals {
+                XCTAssertEqual(controller.sizeThatFits(in: proposal), idealSize, "\(text) at \(proposal)")
+            }
+        }
+
+        let short = NSHostingController(rootView: FastTooltipBubble(text: texts[0])).view.fittingSize
+        let long = NSHostingController(rootView: FastTooltipBubble(text: texts[2])).view.fittingSize
+        XCTAssertLessThan(short.height, 40)
+        XCTAssertGreaterThan(long.height, short.height)
     }
 
     func testNilTooltipSkipsStatefulModifier() throws {
